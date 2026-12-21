@@ -1,38 +1,33 @@
 import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Avaliação NATIVA do Google (In-App Review): mostra o cartão de nota POR CIMA
-/// do app, sem tirar o usuário dele, já traduzido no idioma do aparelho. O
-/// Google controla a frequência (cota) — por isso só pedimos num bom momento
-/// (depois de o usuário já ter compartilhado algumas vezes = sinal de que está
-/// gostando) e UMA única vez. Se a API nativa não estiver disponível, abre a
-/// ficha na Play como reserva.
-///
-/// Self-contained (usa SharedPreferences direto, sem BuildContext) para poder
-/// ser chamado de qualquer lugar e replicado igual em todos os apps.
+/// Avaliacao nativa do Google (In-App Review) com estrategia multi-janela
+/// (3, 10, 25 acoes). Cada janela dispara apenas uma vez. O Google controla
+/// a cota; se indisponivel, abre a ficha na Play como fallback.
 class RatePrompt {
   RatePrompt._();
 
   static final InAppReview _review = InAppReview.instance;
 
   static const String _kCount = 'rate_positive_actions';
-  static const String _kDone = 'rate_prompt_done';
-  static const int _threshold = 3;
+  static const _doneKeys = ['rate_done_w1', 'rate_done_w2', 'rate_done_w3'];
+  static const _windows = [3, 10, 25];
 
-  /// Chame após uma AÇÃO POSITIVA (compartilhar/salvar imagem). Ao atingir o
-  /// limite, pede a avaliação nativa uma única vez.
+  /// Chame apos uma acao positiva (compartilhar/favoritar/salvar).
   static Future<void> registerPositiveAction() async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_kDone) ?? false) return;
     final n = (prefs.getInt(_kCount) ?? 0) + 1;
     await prefs.setInt(_kCount, n);
-    if (n < _threshold) return;
-    await prefs.setBool(_kDone, true); // não insiste
-    await _request();
+    for (var i = 0; i < _windows.length; i++) {
+      if (n >= _windows[i] && !(prefs.getBool(_doneKeys[i]) ?? false)) {
+        await prefs.setBool(_doneKeys[i], true);
+        await _request();
+        return;
+      }
+    }
   }
 
-  /// Botão manual "Avaliar" (aba Mais): tenta o cartão nativo; se indisponível,
-  /// abre a ficha do app na Play.
+  /// Botao manual "Avaliar" (aba Mais).
   static Future<void> openReview() => _request();
 
   static Future<void> _request() async {
@@ -41,9 +36,7 @@ class RatePrompt {
         await _review.requestReview();
         return;
       }
-    } catch (_) {
-      // cai no fallback
-    }
+    } catch (_) {}
     try {
       await _review.openStoreListing();
     } catch (_) {}

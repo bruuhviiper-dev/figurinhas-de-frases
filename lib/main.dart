@@ -122,7 +122,7 @@ const _ourApps = <(String, String, String)>[
   ('Frases Tristes', '💔', 'com.frasestristes.tristes'),
 ];
 const _storeDevUrl =
-    'https://play.google.com/store/apps/developer?id=Phantom%20Tecnologia';
+    'https://play.google.com/store/apps/developer?id=Beggins+Apps';
 
 // ---------- Canal nativo ----------
 const _ch = MethodChannel('figurinhas/whatsapp');

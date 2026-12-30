@@ -230,8 +230,9 @@ Future<void> addPackToWhatsApp(BuildContext context, Pack pack) async {
       messenger.hideCurrentSnackBar();
     }
     await _ch.invokeMethod('addToWhatsApp', {'identifier': pack.id, 'name': pack.name});
-    // Adicionou um pacote = ótimo momento: pede a avaliação nativa.
-    await RatePrompt.registerPositiveAction();
+    // Adicionou um pacote = ótimo momento: pede a avaliação nativa (com warm-up).
+    await RatePrompt.registerPositiveAction(
+        context: context.mounted ? context : null);
   } on PlatformException catch (e) {
     messenger.showSnackBar(SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -348,6 +349,10 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
         _packIds = [for (final p in packs) p.id];
         refreshInstalledPacks(_packIds);
       });
+    // Avaliação na 7ª abertura (captura usuário passivo), com warm-up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) RatePrompt.checkOnOpen(context: context);
+    });
   }
 
   @override
